@@ -18,6 +18,7 @@ Author: Mirosław Kardaś (ATNEL). Hardware design: Paweł Kardaś (ATNEL).
 - [Quick start](#quick-start)
 - [The athermo component](#the-athermo-component)
 - [Actions](#actions)
+- [How wake-up by motion works](#how-wake-up-by-motion-works)
 - [Deep sleep and wake-up by motion](#deep-sleep-and-wake-up-by-motion)
 - [Reference project](#reference-project)
 - [Troubleshooting](#troubleshooting)
@@ -211,6 +212,53 @@ Notes:
 - The action blocks the device for the whole `delay_ms`, keep the value short.
 - Parts that lose power also lose their settings. ESPHome configures the display and the sensors once, at boot. If the screen stays blank or a reading is missing after a power cycle, restart the device.
 - With jumper JP4 closed the peripherals stay powered and the power actions have no effect.
+
+## How wake-up by motion works
+
+An ESP8266 can leave deep sleep only through a reset, and after a reset it does not know what caused it. ATB-THERMO solves this in hardware, with one analog switch (U2) on the PIR output. The same PIR signal first wakes the board and then tells the firmware why it woke up.
+
+1. **Sleep.** GPIO15 (PIR_DIS) is not driven. Resistor R4 pulls it LOW and the switch connects the PIR output to the reset circuit.
+2. **Motion.** The PIR output goes HIGH. Capacitor C1 passes only the rising edge, transistor Q1 pulls RST low for a moment and the ESP8266 starts. The PIR output can stay HIGH without holding the board in reset.
+3. **Boot.** The `athermo` component drives PIR_DIS HIGH at once. The switch moves the PIR output from reset to PIR_CHECK (GPIO14).
+4. **Wake-up source.** The SR602 sensor keeps its output HIGH for about 2.5 seconds after it detects motion, much longer than the boot takes. Read GPIO14 right after boot:
+   - HIGH: the board was woken by motion,
+   - LOW: the board was woken by something else, for example a timed wake-up or a watchdog reset.
+
+```yaml
+esphome:
+  on_boot:
+    then:
+      - if:
+          condition:
+            lambda: 'return digitalRead(14);'
+          then:
+            - logger.log: "Woken by motion"
+          else:
+            - logger.log: "Woken by another source"
+```
+
+The example reads the pin directly, so the result does not depend on the order in which ESPHome starts its components.
+
+There is no action that switches the PIR back to reset, and none is needed. When the ESP8266 enters deep sleep it releases GPIO15, R4 pulls PIR_DIS LOW again and the board is armed for the next motion. The PIR sensor has its own power through jumper JP3, so it stays active while the peripherals are switched off.
+
+### Using the PIR sensor without wake-up
+
+If you do not use deep sleep, treat the PIR sensor as an ordinary motion input. While the firmware runs, the PIR output is connected to GPIO14, so you can poll the pin or react to its changes:
+
+```yaml
+binary_sensor:
+  - platform: gpio
+    id: pir_check
+    name: "PIR Motion"
+    pin: GPIO14
+    device_class: motion
+    on_press:
+      - logger.log: "Motion detected"
+    on_release:
+      - logger.log: "Motion ended"
+```
+
+The reference project in `example/atb-thermo` works this way: it shows the PIR state on the OLED and refreshes the screen on every change.
 
 ## Deep sleep and wake-up by motion
 
