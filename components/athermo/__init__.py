@@ -59,6 +59,7 @@ async def to_code(config):
             cv.GenerateID(): cv.use_id(AthermoComponent),
         }
     ),
+    synchronous=True,
 )
 async def periph_vcc_on_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])
@@ -74,6 +75,7 @@ async def periph_vcc_on_to_code(config, action_id, template_arg, args):
             cv.GenerateID(): cv.use_id(AthermoComponent),
         }
     ),
+    synchronous=True,
 )
 async def periph_vcc_off_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])
@@ -90,6 +92,7 @@ async def periph_vcc_off_to_code(config, action_id, template_arg, args):
             cv.Optional("delay_ms", default=500): cv.positive_int,
         }
     ),
+    synchronous=True,
 )
 async def power_cycle_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])

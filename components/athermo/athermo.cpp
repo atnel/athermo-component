@@ -6,7 +6,7 @@ namespace athermo {
 
 static const char *const TAG = "athermo";
 
-// HARDWARE priority = 600 (runs very early, before most components)
+// HARDWARE priority = 800 (after buses, before sensors and displays)
 float AthermoComponent::get_setup_priority() const { 
   return setup_priority::HARDWARE; 
 }
@@ -18,7 +18,7 @@ void AthermoComponent::setup() {
   if (this->pir_dis_pin_ != nullptr) {
     this->pir_dis_pin_->setup();
     this->pir_dis_pin_->digital_write(true);  // HIGH = PIR disconnected
-    ESP_LOGD(TAG, "PIR_DIS (GPIO15) set to HIGH - PIR disconnected from reset");
+    ESP_LOGD(TAG, "PIR_DIS set to HIGH - PIR disconnected from reset");
   } else {
     ESP_LOGE(TAG, "PIR_DIS pin not configured!");
   }
@@ -27,7 +27,7 @@ void AthermoComponent::setup() {
   if (this->periph_vcc_pin_ != nullptr) {
     this->periph_vcc_pin_->setup();
     this->periph_vcc_pin_->digital_write(false);  // LOW = power ON
-    ESP_LOGD(TAG, "PERIPH_VCC (GPIO0) set to LOW - peripherals powered ON");
+    ESP_LOGD(TAG, "PERIPH_VCC set to LOW - peripherals powered ON");
   } else {
     ESP_LOGE(TAG, "PERIPH_VCC pin not configured!");
   }
