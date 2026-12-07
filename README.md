@@ -1,8 +1,10 @@
-# ATB-THERMO: ESPHome component and reference project
+# ATB-THERMO: the dev board for ESPHome Studio2
 
 ![ATB-THERMO board](docs/images/atb-thermo-board.png)
 
-**ATB-THERMO** is a battery-powered, multi-sensor ESP8266 board made by [ATNEL](https://ehs.atnel.pl/) for ESPHome and Home Assistant. This repository contains:
+> **Made for ESPHome Studio2.** ATB-THERMO is the development board for [ESPHome Studio2](https://ehs.atnel.pl/), the visual IDE by ATNEL for ESPHome projects. Details: [Made for ESPHome Studio2](#made-for-esphome-studio2).
+
+**ATB-THERMO** is a battery-powered, multi-sensor ESP8266 board made by [ATNEL](https://ehs.atnel.pl/) as the development board for ESPHome Studio2. It works with ESPHome and Home Assistant. This repository contains:
 
 - **`athermo`**, an ESPHome external component that controls the two power-management pins of the board,
 - a **ready-to-flash reference project** that reads every sensor and shows the values on the OLED,
@@ -10,8 +12,21 @@
 
 Author: Mirosław Kardaś (ATNEL). Hardware design: Paweł Kardaś (ATNEL).
 
+## Made for ESPHome Studio2
+
+ATB-THERMO is the development board for [ESPHome Studio2](https://ehs.atnel.pl/), the visual IDE by ATNEL for building ESPHome projects.
+
+- **Designed for this environment.** The name is printed on the board itself: "ATB THERMO ESPHome Studio" on the top side and "ESPHome Studio Devboard" on the bottom.
+- **Native project included.** The reference project in this repository is an ESPHome Studio2 project. Put the folder into your workspace, open it in the project Wizard, compile and upload.
+- **Works with the KreionAI agent.** The KreionAI agent can create, compile and upload ESPHome Studio2 projects for this board on its own.
+
+**Get ESPHome Studio2:** https://ehs.atnel.pl
+
+The `athermo` component is a standard ESPHome external component, so the board also works with plain ESPHome.
+
 ## Contents
 
+- [Made for ESPHome Studio2](#made-for-esphome-studio2)
 - [What is on the board](#what-is-on-the-board)
 - [Pin map](#pin-map)
 - [Jumpers](#jumpers)
@@ -71,6 +86,16 @@ The picture above is a rendering of an earlier revision. The current revision is
 For normal work with this component keep JP2 in position 2-3.
 
 ## Quick start
+
+### In ESPHome Studio2
+
+1. Copy the folder [`example/atb-thermo`](example/atb-thermo) into your ESPHome Studio2 workspace.
+2. Open the project and set your WiFi name and password. The project reads them from `secrets.yaml` as `wifi_ssid` and `wifi_password`.
+3. Connect the board with a USB cable, then compile and upload.
+
+After the first upload the board shows all sensor values on the OLED. Later uploads can go over WiFi.
+
+### In plain ESPHome
 
 Add the component to your ESPHome configuration. ESPHome downloads it from GitHub during the build, nothing has to be copied by hand.
 
@@ -294,7 +319,7 @@ How to use it:
 2. Copy `secrets.yaml.example` to `secrets.yaml` and enter your WiFi name and password.
 3. Build and flash:
    - **ESPHome:** `esphome run atb-thermo.yaml`
-   - **ESPHome Studio:** put the folder into your workspace and open the project.
+   - **ESPHome Studio2:** put the folder into your workspace, open the project, compile and upload.
 
 The first upload goes through USB. Later uploads can go over WiFi.
 
