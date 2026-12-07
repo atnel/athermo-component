@@ -21,6 +21,7 @@ Author: Mirosław Kardaś (ATNEL). Hardware design: Paweł Kardaś (ATNEL).
 - [How wake-up by motion works](#how-wake-up-by-motion-works)
 - [Deep sleep and wake-up by motion](#deep-sleep-and-wake-up-by-motion)
 - [Reference project](#reference-project)
+- [Battery voltage and calibration](#battery-voltage-and-calibration)
 - [Troubleshooting](#troubleshooting)
 - [Hardware documentation](#hardware-documentation)
 - [License](#license)
@@ -296,6 +297,41 @@ How to use it:
    - **ESPHome Studio:** put the folder into your workspace and open the project.
 
 The first upload goes through USB. Later uploads can go over WiFi.
+
+## Battery voltage and calibration
+
+The analog input A0 measures the battery voltage. The Wemos board has its own voltage divider on this input, and ATB-THERMO adds a series resistor to the upper part of that divider.
+
+The resistor is chosen so that with a fully charged battery (4.2 V) the ADC reading always stays below its maximum value of 1023, even with the least favourable tolerance of the resistors and of the converter itself. The whole working range of the battery can be measured and the reading never saturates.
+
+The reference project shows the raw converter value as "ADC Raw", a number from 0 to 1023. To get the voltage in volts, calibrate your own board once, because every board has slightly different component tolerances.
+
+Calibration step by step:
+
+1. Measure the battery voltage with a multimeter.
+2. At the same moment read the "ADC Raw" value from the OLED, from the log or from Home Assistant.
+3. Divide the measured voltage by the reading. The result is the calibration factor: the number of volts per one unit of the reading.
+4. The battery voltage is the reading multiplied by that factor.
+
+Example: the multimeter shows 4.05 V and "ADC Raw" is 912. The factor is 4.05 divided by 912, about 0.00444. A reading of 850 then means 850 times 0.00444, about 3.77 V.
+
+The relation is linear, so one measurement point is enough. For a better result take several measurements at different charge levels and use the average of the calculated factors.
+
+In ESPHome add a multiply filter with your factor to the ADC sensor and set the unit to volts:
+
+```yaml
+sensor:
+  - platform: adc
+    name: "Battery Voltage"
+    pin: A0
+    raw: true
+    unit_of_measurement: "V"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.00444
+```
+
+You do not have to do the calculation yourself. Give an AI agent the measured voltage and the matching "ADC Raw" reading, and it will work out the factor and add the conversion to your project.
 
 ## Troubleshooting
 
