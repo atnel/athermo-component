@@ -1,0 +1,3 @@
+  - interval: 3s
+    then:
+      - script.execute: sensor_tick

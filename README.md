@@ -1,303 +1,299 @@
-# ATHERMO Custom Component for ESPHome
+# ATB-THERMO: ESPHome component and reference project
 
-**Author:** Mirosław Kardaś (ATNEL)  
-**Purpose:** Power management and PIR control for ATB-THERMO weather station
+![ATB-THERMO board](docs/images/atb-thermo-board.png)
 
-## Features
+**ATB-THERMO** is a battery-powered, multi-sensor ESP8266 board made by [ATNEL](https://ehs.atnel.pl/) for ESPHome and Home Assistant. This repository contains:
 
-✅ **PIR_DIS control** - Disconnects PIR from ESP RST pin during boot (prevents spurious resets)  
-✅ **PERIPH_VCC control** - P-MOSFET power management for OLED and sensors  
-✅ **Power cycling** - Hard reset for frozen peripherals  
-✅ **Hardware priority** - Runs very early in boot sequence (setup_priority::HARDWARE = 600)  
-✅ **Simple configuration** - Always boots with peripherals powered ON
+- **`athermo`**, an ESPHome external component that controls the two power-management pins of the board,
+- a **ready-to-flash reference project** that reads every sensor and shows the values on the OLED,
+- the **hardware documentation**: schematic, board views, pin map.
 
-## Hardware Details
+Author: Mirosław Kardaś (ATNEL). Hardware design: Paweł Kardaś (ATNEL).
 
-- **PIR_DIS (GPIO15):** Controls 74LVC1G3157DW analog switch
-  - **Always HIGH on boot** - PIR disconnected from ESP RST
-  - Prevents reset loops from PIR during operation
-  
-- **PERIPH_VCC (GPIO0):** Controls P-MOSFET for peripheral power
-  - **Always LOW on boot** - Power ON for peripherals (OLED, BME280, BH1750, DS18B20)
-  - LOW = P-MOSFET conducts = Power ON
-  - HIGH = P-MOSFET off = Power OFF (for deep sleep power saving)
+## Contents
 
-- **PIR_CHECK (GPIO14):** Direct PIR signal monitoring (not managed by this component)
-  - Use standard ESPHome `binary_sensor` platform for this pin
+- [What is on the board](#what-is-on-the-board)
+- [Pin map](#pin-map)
+- [Jumpers](#jumpers)
+- [Quick start](#quick-start)
+- [The athermo component](#the-athermo-component)
+- [Actions](#actions)
+- [Deep sleep and wake-up by motion](#deep-sleep-and-wake-up-by-motion)
+- [Reference project](#reference-project)
+- [Troubleshooting](#troubleshooting)
+- [Hardware documentation](#hardware-documentation)
+- [License](#license)
 
-## Installation
+## What is on the board
 
-### Method 1 - Directly from GitHub (recommended)
+| Part | Details |
+|---|---|
+| Microcontroller | ESP8266 on a Wemos ESP-WROOM-02 board with an 18650 battery holder |
+| Display | OLED SSD1306, 128x64, I2C address `0x3C` |
+| Temperature, humidity, pressure | BME280, I2C address `0x76` (the footprint also accepts BMP180) |
+| Light | BH1750, I2C address `0x23` |
+| Temperature probe | DS18B20 on 1-Wire, two connectors (J3, J4), pull-up resistor on the board |
+| Motion | PIR sensor SR602 |
+| Sound | Piezo buzzer and a speaker connector (J2) |
+| Indicator | Blue LED |
+| Battery | Battery voltage measured on the analog input A0 |
 
-No download needed - ESPHome will fetch the component automatically:
+The picture above is a rendering of an earlier revision. The current revision is 7; its real views are in [Hardware documentation](#hardware-documentation).
+
+## Pin map
+
+| Signal | GPIO | Wemos pin | Direction | Function |
+|---|---|---|---|---|
+| A0 | ADC | A0 | input | battery voltage, 0 to 4.2 V |
+| SCL | GPIO5 | D1 | I2C | I2C clock |
+| SDA | GPIO4 | D2 | I2C | I2C data |
+| PERIPH_VCC | GPIO0 | D3 | output | power switch for the peripherals (through JP2 and transistor Q2) |
+| LED | GPIO2 | D4 | output | blue LED, lit when the pin is LOW |
+| PIR_CHECK | GPIO14 | D5 | input | motion signal from the PIR sensor |
+| AUDIO | GPIO12 | D6 | output | buzzer or speaker |
+| 1-Wire | GPIO13 | D7 | 1-Wire | DS18B20 |
+| PIR_DIS | GPIO15 | D8 | output | routes the PIR signal either to reset or to PIR_CHECK |
+| RX | GPIO3 | RX | UART | programming and debug |
+| TX | GPIO1 | TX | UART | programming and debug |
+| ESP_RST | RST | RST | input | reset and wake-up from deep sleep |
+
+## Jumpers
+
+| Jumper | Label | Function |
+|---|---|---|
+| JP1 | BUZ ON/OFF | connects or disconnects the buzzer |
+| JP2 | PROG | position 2-3: normal operation, GPIO0 switches the peripheral power. Position 1-2: programming through the UART header J1, usable only after the CP2102 chip has been removed from the Wemos board |
+| JP3 | PIR ON/OFF | connects or disconnects the PIR sensor power |
+| JP4 | VCC CUT OFF | closed: the peripherals are powered all the time and GPIO0 has no effect. Open: the peripheral power is switched by GPIO0 |
+
+For normal work with this component keep JP2 in position 2-3.
+
+## Quick start
+
+Add the component to your ESPHome configuration. ESPHome downloads it from GitHub during the build, nothing has to be copied by hand.
 
 ```yaml
+esphome:
+  name: atb-thermo
+
+esp8266:
+  board: esp_wroom_02
+
 external_components:
   - source: github://atnel/athermo-component
     components: [athermo]
 
 athermo:
-  pir_dis_pin: GPIO15      # PIR disconnect control
-  periph_vcc_pin: GPIO0    # P-MOSFET power control
+  pir_dis_pin: GPIO15
+  periph_vcc_pin: GPIO0
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+
+ota:
+  platform: esphome
+
+logger:
+
+i2c:
+  sda: GPIO4
+  scl: GPIO5
+  frequency: 400kHz
+  scan: true
+
+one_wire:
+  platform: gpio
+  pin: GPIO13
+
+sensor:
+  - platform: bme280_i2c
+    address: 0x76
+    temperature:
+      name: "BME280 Temperature"
+    pressure:
+      name: "BME280 Pressure"
+    humidity:
+      name: "BME280 Humidity"
+
+  - platform: bh1750
+    name: "BH1750 Illuminance"
+    address: 0x23
+
+  - platform: dallas_temp
+    name: "DS18B20 Temperature"
+
+binary_sensor:
+  - platform: gpio
+    name: "PIR Motion"
+    pin: GPIO14
+    device_class: motion
 ```
 
-### Method 2 - Local copy
+The `external_components` entry only tells ESPHome where the code is. The `athermo:` block is what actually starts the component, so both are required.
 
-Copy the `athermo` folder to your project's `components` directory:
-
-```
-your-project/
-├── your-project.yaml
-└── components/
-    └── athermo/           ← place component here
-        ├── __init__.py
-        ├── athermo.h
-        └── athermo.cpp
-```
+To stay on a fixed version, pin the release tag:
 
 ```yaml
 external_components:
-  - source:
-      type: local
-      path: components
-
-athermo:
-  pir_dis_pin: GPIO15      # PIR disconnect control
-  periph_vcc_pin: GPIO0    # P-MOSFET power control
+  - source: github://atnel/athermo-component@v1.1.0
+    components: [athermo]
 ```
 
-**That's it!** No additional parameters needed. Component always boots with:
-- PIR_DIS = HIGH (PIR disconnected)
-- PERIPH_VCC = LOW (peripherals powered ON)
+A complete project with the OLED screen, the buzzer and the battery input is in [Reference project](#reference-project).
 
-## Available Actions
+## The athermo component
+
+The board has two circuits that need to be set as soon as the ESP8266 starts. The component does it for you.
+
+**Peripheral power (GPIO0).** The OLED, BME280, BH1750, DS18B20 and the LED are powered through the P-MOSFET transistor Q2. Without any control the transistor is off and these parts have no power. The component drives GPIO0 LOW at boot, which switches the power on.
+
+**PIR routing (GPIO15).** The PIR output goes through an analog switch. While the ESP8266 sleeps, the switch sends the PIR signal to the reset input, so motion wakes the board up. While the ESP8266 runs, the same signal would reset it on every motion. The component drives GPIO15 HIGH at boot, which moves the PIR signal away from reset to the PIR_CHECK input (GPIO14), where it can be read as a normal motion sensor.
+
+The component runs at the `HARDWARE` setup priority, so the power is on before the sensors and the display are initialised.
+
+### Configuration
+
+| Option | Required | Description |
+|---|---|---|
+| `pir_dis_pin` | yes | pin connected to PIR_DIS, GPIO15 on ATB-THERMO |
+| `periph_vcc_pin` | yes | pin connected to the peripheral power switch, GPIO0 on ATB-THERMO |
+
+State after boot: PIR_DIS is HIGH (PIR disconnected from reset), PERIPH_VCC is LOW (peripherals powered).
+
+## Actions
 
 ### `athermo.periph_vcc_on`
-Turn peripheral power ON (OLED, sensors).
+
+Switches the peripheral power on.
 
 ```yaml
 button:
   - platform: template
-    name: "Power On Peripherals"
+    name: "Peripherals power on"
     on_press:
       - athermo.periph_vcc_on
 ```
 
 ### `athermo.periph_vcc_off`
-Turn peripheral power OFF (power saving mode).
 
-```yaml
-deep_sleep:
-  on_shutdown:
-    - athermo.periph_vcc_off  # Save power during sleep
-```
-
-### `athermo.power_cycle`
-Power cycle peripherals (OFF → delay → ON). Useful for resetting frozen OLED or sensors.
+Switches the peripheral power off. Use it to save energy, most often just before deep sleep.
 
 ```yaml
 button:
   - platform: template
-    name: "Reset OLED"
+    name: "Peripherals power off"
     on_press:
-      - athermo.power_cycle:
-          delay_ms: 500  # Optional, default is 500ms
+      - athermo.periph_vcc_off
 ```
 
-## Complete Example - ATB-THERMO Weather Station
+### `athermo.power_cycle`
+
+Switches the peripheral power off, waits, and switches it on again.
+
+```yaml
+button:
+  - platform: template
+    name: "Peripherals power cycle"
+    on_press:
+      - athermo.power_cycle:
+          delay_ms: 500
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `delay_ms` | `500` | time without power, in milliseconds |
+
+Notes:
+
+- The action blocks the device for the whole `delay_ms`, keep the value short.
+- Parts that lose power also lose their settings. ESPHome configures the display and the sensors once, at boot. If the screen stays blank or a reading is missing after a power cycle, restart the device.
+- With jumper JP4 closed the peripherals stay powered and the power actions have no effect.
+
+## Deep sleep and wake-up by motion
+
+In deep sleep the ESP8266 releases its pins. GPIO15 goes LOW through a resistor on the board, the PIR signal is routed to reset again, and the first motion wakes the board up. After the wake-up the component restores the power and the PIR routing during boot.
+
+Switch the peripherals off before going to sleep:
 
 ```yaml
 esphome:
   name: atb-thermo
-  platform: ESP8266
-  board: esp_wroom_02
-
-external_components:
-  - source:
-      type: local
-      path: components
-
-# ATHERMO component - boots with peripherals powered ON
-athermo:
-  pir_dis_pin: GPIO15
-  periph_vcc_pin: GPIO0
-
-# I2C bus for sensors and OLED
-i2c:
-  sda: GPIO4
-  scl: GPIO5
-  frequency: 400kHz
-
-# OLED display
-display:
-  - platform: ssd1306_i2c
-    model: "SSD1306 128x64"
-    address: 0x3C
-    id: oled_display
-    # Display will work immediately on boot since peripherals are powered
-
-# Sensors
-sensor:
-  - platform: bme280
-    address: 0x76
-    temperature:
-      name: "Temperature"
-    humidity:
-      name: "Humidity"
-    pressure:
-      name: "Pressure"
-
-# PIR motion detection
-binary_sensor:
-  - platform: gpio
-    pin: GPIO14
-    name: "PIR Motion"
-    id: pir_check
-    device_class: motion
-    on_press:
-      - logger.log: "Motion detected!"
-      - script.execute: display_mode
-
-# Deep sleep with power management
-deep_sleep:
-  id: deep_sleep_control
-  run_duration: 5s
-  sleep_duration: 10min
   on_shutdown:
-    # Power off peripherals before sleep to save energy
     - athermo.periph_vcc_off
-    - logger.log: "Powering off peripherals, entering deep sleep..."
 
-# Display mode script
-script:
-  - id: display_mode
-    mode: restart
-    then:
-      # Peripherals are already ON, just show data
-      - display.page.show: weather_page
-      - delay: 30s
-      - deep_sleep.enter: deep_sleep_control
-
-# Maintenance buttons
-button:
-  - platform: template
-    name: "Reset OLED"
-    on_press:
-      - athermo.power_cycle:
-          delay_ms: 500
-
-  - platform: template
-    name: "Power Off Peripherals"
-    on_press:
-      - athermo.periph_vcc_off
-
-  - platform: template
-    name: "Power On Peripherals"
-    on_press:
-      - athermo.periph_vcc_on
-```
-
-## Typical Use Cases
-
-### 1. Power Saving During Deep Sleep
-```yaml
 deep_sleep:
-  on_shutdown:
-    - athermo.periph_vcc_off  # Turn off OLED and sensors
+  run_duration: 30s
 ```
 
-### 2. OLED Frozen - Hard Reset
-```yaml
-button:
-  - platform: template
-    name: "Fix Frozen OLED"
-    on_press:
-      - athermo.power_cycle  # OFF → 500ms → ON
-```
+With the peripherals off the board draws about 120 µA in deep sleep, with the PIR sensor still active.
 
-### 3. Motion-Activated Display
-```yaml
-binary_sensor:
-  - platform: gpio
-    pin: GPIO14
-    on_press:
-      - display.page.show: main_page
-      - delay: 30s
-      - athermo.periph_vcc_off  # Save power after timeout
-```
+## Reference project
 
-### 4. Sensor Measurement Only When Needed
-```yaml
-interval:
-  - interval: 10min
-    then:
-      - athermo.periph_vcc_on
-      - delay: 100ms  # Wait for sensors to stabilize
-      - component.update: bme280_sensor
-      - delay: 1s
-      - athermo.periph_vcc_off  # Power off to save energy
-```
+The folder [`example/atb-thermo`](example/atb-thermo) holds the firmware that ATNEL loads onto the boards in production. It shows that every part of the board works:
 
-## Boot Sequence
+- BME280, BH1750, DS18B20 and the battery input are read once per second,
+- one OLED screen shows all values and the PIR state,
+- the buzzer gives a short tick every 3 seconds,
+- every sensor is available in Home Assistant, with OTA updates and a fallback access point.
 
-1. **ESP starts** (from deep sleep or reset)
-2. **ATHERMO setup() runs early** (HARDWARE priority = 600)
-   - GPIO15 → HIGH (PIR disconnected)
-   - GPIO0 → LOW (peripherals powered ON)
-3. **Other components initialize** (display, sensors, etc.)
-   - All peripherals have power, no timeouts
-4. **Normal operation** begins
+How to use it:
 
-## Technical Notes
+1. Copy the folder `example/atb-thermo` to your computer.
+2. Copy `secrets.yaml.example` to `secrets.yaml` and enter your WiFi name and password.
+3. Build and flash:
+   - **ESPHome:** `esphome run atb-thermo.yaml`
+   - **ESPHome Studio:** put the folder into your workspace and open the project.
 
-- **Setup Priority:** `setup_priority::HARDWARE (600)` - runs very early
-- **PIR_DIS:** Always set to HIGH on boot to prevent reset loops from PIR
-- **PERIPH_VCC:** Always set to LOW on boot (power ON) for smooth initialization
-- **P-MOSFET Logic:** Inverted (LOW = ON, HIGH = OFF)
-- **Power Cycle Default:** 500ms delay (configurable)
+The first upload goes through USB. Later uploads can go over WiFi.
 
 ## Troubleshooting
 
-**Q: ESP keeps resetting in a loop**  
-A: Check that `pir_dis_pin` is correctly set to GPIO15 and component is loaded
+**The I2C scan finds no devices, the OLED is dark.**
+The peripherals have no power. Check that the `athermo:` block is in your configuration and that JP2 is in position 2-3.
 
-**Q: OLED doesn't initialize**  
-A: Component should set PERIPH_VCC LOW automatically. Check wiring and P-MOSFET
+**The board restarts whenever something moves in front of the PIR sensor.**
+The PIR signal is still routed to reset. This happens when the `athermo:` block is missing.
 
-**Q: Display timeout on boot (15+ seconds)**  
-A: This was fixed - component now always boots with peripherals ON
+**The power actions seem to do nothing.**
+Jumper JP4 is closed, so the peripherals are powered all the time.
 
-**Q: Sensors frozen after deep sleep**  
-A: Add `athermo.power_cycle` after wake-up to hard reset peripherals
+**ESPHome prints `register_action(...) is missing the synchronous= parameter`.**
+You are using an old copy of the component. Use version v1.1.0 or newer, and add `refresh: 0s` to the `external_components` entry once to force a new download.
 
-**Q: High power consumption in deep sleep**  
-A: Make sure `periph_vcc_off` is called in `on_shutdown` before sleep
+**High current in deep sleep.**
+Call `athermo.periph_vcc_off` in `on_shutdown`, as shown above, and keep JP4 open.
 
-## Power Consumption Reference
+## Hardware documentation
 
-| Mode | PERIPH_VCC | Consumption |
-|------|-----------|-------------|
-| Boot / Normal | ON (LOW) | ~23-68mA depending on WiFi |
-| Deep Sleep | OFF (HIGH) | ~120µA (with PIR) |
+| File | Content |
+|---|---|
+| [Programmer guide (PDF, Polish)](docs/ATB-THERMO_rev7_programmer_guide_PL.pdf) | pin map, jumpers, schematic, board overlays, bill of materials |
+| [3D model (PDF)](docs/ATB-THERMO_rev7_3D.pdf) | interactive 3D view of revision 7, open it in Adobe Acrobat Reader |
 
-With proper power management (OFF during sleep), a 3000mAh battery can last weeks or months depending on measurement frequency.
+Quick views of revision 7, for those who cannot open the 3D PDF:
 
-## Component Files Structure
+| Top | Bottom |
+|---|---|
+| ![Top view](docs/images/atb-thermo-rev7-top.jpg) | ![Bottom view](docs/images/atb-thermo-rev7-bottom.jpg) |
 
-```
-components/
-└── athermo/
-    ├── __init__.py      # Python configuration and code generation
-    ├── athermo.h        # C++ header with class definitions
-    └── athermo.cpp      # C++ implementation (boot: GPIO15=HIGH, GPIO0=LOW)
-```
+Schematic:
+
+![Schematic](docs/images/atb-thermo-rev7-schematic.png)
+
+Board overlays:
+
+| Top overlay | Bottom overlay |
+|---|---|
+| ![Top overlay](docs/images/atb-thermo-rev7-silkscreen-top.png) | ![Bottom overlay](docs/images/atb-thermo-rev7-silkscreen-bottom.png) |
 
 ## License
 
-Created for ATB-THERMO project by Mirosław Kardaś (ATNEL)  
-Website: https://ehs.atnel.pl  
-Academy: https://akademia.atnel.pl
+Released under the [MIT License](LICENSE). You may use, modify and distribute this code for any purpose, including commercial use.
 
----
+Created by Mirosław Kardaś (ATNEL).
 
-**For support and updates, visit:** https://ehs.atnel.pl
+- ESPHome Studio: https://ehs.atnel.pl
+- ATNEL Academy: https://akademia.atnel.pl

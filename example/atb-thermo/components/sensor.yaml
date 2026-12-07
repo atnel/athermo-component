@@ -1,0 +1,45 @@
+  - platform: bh1750
+    id: bh1750_light
+    name: "BH1750 Illuminance"
+    i2c_id: i2c_bus
+    address: 0x23
+    update_interval: 1s
+    unit_of_measurement: lx
+    device_class: illuminance
+    state_class: measurement
+    accuracy_decimals: 1
+    icon: mdi:brightness-5
+
+  - platform: bme280_i2c
+    id: bme280_sensor
+    i2c_id: i2c_bus
+    address: 0x76
+    update_interval: 1s
+    temperature:
+      id: bme280_temp
+      name: "BME280 Temperature"
+      accuracy_decimals: 1
+    pressure:
+      id: bme280_pres
+      name: "BME280 Pressure"
+      accuracy_decimals: 0
+    humidity:
+      id: bme280_humi
+      name: "BME280 Humidity"
+      accuracy_decimals: 0
+
+  - platform: dallas_temp
+    id: ds18b20_temp
+    one_wire_id: onewire_bus
+    name: "DS18B20 Temperature"
+    update_interval: 1s
+    accuracy_decimals: 1
+
+  - platform: adc
+    id: adc_voltage
+    name: "ADC Raw"
+    pin: A0
+    raw: true
+    update_interval: 1s
+    accuracy_decimals: 0
+    state_class: measurement

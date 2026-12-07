@@ -1,0 +1,46 @@
+  - platform: ssd1306_i2c
+    id: oled_display
+    model: SSD1306_128X64
+    i2c_id: i2c_bus
+    address: 0x3C
+    update_interval: 1s
+    lambda: |-
+      if (isnan(id(bme280_pres).state)) {
+        it.print(0, 0, id(default_font), "PRES: --- hPa");
+      } else {
+        it.printf(0, 0, id(default_font), "PRES: %.0f hPa", id(bme280_pres).state);
+      }
+      it.print(127, 0, id(default_font), TextAlign::TOP_RIGHT, "DS18B20");
+
+      if (isnan(id(bme280_temp).state)) {
+        it.print(0, 12, id(default_font), "TEMP: --- °C");
+      } else {
+        it.printf(0, 12, id(default_font), "TEMP: %.1f °C", id(bme280_temp).state);
+      }
+      if (isnan(id(ds18b20_temp).state)) {
+        it.print(127, 12, id(default_font), TextAlign::TOP_RIGHT, "--- °C");
+      } else {
+        it.printf(127, 12, id(default_font), TextAlign::TOP_RIGHT, "%.1f °C", id(ds18b20_temp).state);
+      }
+
+      if (isnan(id(bme280_humi).state)) {
+        it.print(0, 24, id(default_font), "HUMI: ---%");
+      } else {
+        it.printf(0, 24, id(default_font), "HUMI: %.0f%%", id(bme280_humi).state);
+      }
+      it.print(127, 24, id(default_font), TextAlign::TOP_RIGHT, id(pir_check).state ? "PIR: ON" : "PIR: OFF");
+
+      if (isnan(id(bh1750_light).state)) {
+        it.print(0, 36, id(default_font), "LIGHT: --- lx");
+      } else {
+        it.printf(0, 36, id(default_font), "LIGHT: %.0f lx", id(bh1750_light).state);
+      }
+
+      if (isnan(id(adc_voltage).state)) {
+        it.print(0, 48, id(default_font), "ADC: ---");
+      } else {
+        it.printf(0, 48, id(default_font), "ADC: %.0f", id(adc_voltage).state);
+      }
+
+      it.print(127, 38, id(logo_font), TextAlign::TOP_RIGHT, "ATB");
+      it.print(127, 51, id(logo_font), TextAlign::TOP_RIGHT, "THERMO");

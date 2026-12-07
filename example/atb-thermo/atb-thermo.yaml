@@ -1,0 +1,60 @@
+esphome:
+  name: atb-thermo
+  friendly_name: atb-thermo
+  platformio_options:
+    upload_speed: 1500000
+
+<<: !include components/external_components.yaml
+
+esp8266:
+  board: esp_wroom_02
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: false
+  min_auth_mode: WPA
+
+  # Enable fallback hotspot (captive portal)
+  ap:
+    ssid: "atb-thermo_AP"
+
+# Captive portal (emergency configuration mode)
+captive_portal:
+
+# Allow over-the-air firmware updates
+ota:
+  platform: esphome
+
+# Enable Home Assistant API connectivity
+api:
+  reboot_timeout: 0s
+
+# Enable system logging
+logger:
+  level: DEBUG        # detailed debug info
+
+# === BUS INTERFACES  ===
+i2c:
+  id: i2c_bus
+  sda: GPIO4
+  scl: GPIO5
+  frequency: 400kHz
+  scan: true
+  timeout: 13us
+one_wire:
+  id: onewire_bus
+  platform: gpio
+  pin: GPIO13
+
+# === START COMPONENTS ===
+script:  !include components/script.yaml
+output:  !include components/output.yaml
+sensor:  !include components/sensor.yaml
+binary_sensor:  !include components/binary_sensor.yaml
+interval:  !include components/interval.yaml
+display:  !include components/display.yaml
+font:  !include components/font.yaml
+
+# === USER CODE BEGIN ===
+# === USER CODE END ===

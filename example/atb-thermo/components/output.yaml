@@ -1,0 +1,4 @@
+  - platform: esp8266_pwm
+    id: buzzer_pwm
+    pin: GPIO12
+    frequency: 2000 Hz

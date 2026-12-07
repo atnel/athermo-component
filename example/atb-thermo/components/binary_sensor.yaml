@@ -1,0 +1,16 @@
+# (binary_sensor.yaml) Auto-created by ESPHome Studio Wizard
+#--------------------------------------------
+# https://esphome.io/components/binary_sensor/
+#--------------------------------------------
+  - platform: gpio
+    id: pir_check
+    name: "PIR Motion"
+    pin:
+      number: GPIO14
+      mode:
+        input: true
+    device_class: motion
+    on_press:
+      - component.update: oled_display
+    on_release:
+      - component.update: oled_display

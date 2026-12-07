@@ -1,0 +1,8 @@
+  - id: sensor_tick
+    mode: restart
+    then:
+      - output.set_level:
+          id: buzzer_pwm
+          level: 50%
+      - delay: 35ms 
+      - output.turn_off: buzzer_pwm

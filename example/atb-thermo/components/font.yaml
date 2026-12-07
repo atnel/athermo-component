@@ -1,0 +1,15 @@
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: default_font
+    size: 10
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"
+
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 700
+    id: logo_font
+    size: 12
+    glyphs: " ATBHERMO"

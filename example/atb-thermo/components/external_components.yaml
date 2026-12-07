@@ -1,0 +1,15 @@
+# (external_components.yaml) Auto-created by ESPHome Studio Wizard
+#--------------------------------------------
+# https://esphome.io/components/external_components/
+#--------------------------------------------
+
+external_components:
+
+  #  https://github.com/atnel/athermo-component
+  - source: github://atnel/athermo-component
+    components: [athermo]
+
+# ATHERMO component: peripheral power (GPIO0) and PIR routing (GPIO15)
+athermo:
+  pir_dis_pin: GPIO15
+  periph_vcc_pin: GPIO0
